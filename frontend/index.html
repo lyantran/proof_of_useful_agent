@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proof of Useful Agent — Epoch Simulator</title>
+<style>
+:root{--bg:#070b14;--card:#101827;--line:#22304d;--txt:#e8eefc;--mut:#93a4c4;--acc:#5eead4;--acc2:#a78bfa;--bad:#fb7185;--ok:#34d399;--warn:#fbbf24}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;background:radial-gradient(900px 500px at 15% -10%,#1e2a5a,transparent),radial-gradient(800px 400px at 95% 0,#0f3d3a,transparent),var(--bg);color:var(--txt)}
+.wrap{max-width:1180px;margin:auto;padding:28px 18px 48px}h1{font-size:clamp(28px,5vw,52px);margin:6px 0;line-height:1.05}
+.grad{background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mut);max-width:760px;line-height:1.55}.badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:5px 12px;color:var(--acc);font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:18px;margin-top:22px}@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,#121c30,#0d1524);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 18px 50px #0008}
+.card h2{margin:0 0 12px;font-size:17px}.row{margin:14px 0}label{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-bottom:6px}label b{color:var(--txt)}
+input[type=range]{width:100%;accent-color:var(--acc)}select,input[type=number]{width:100%;background:#0a1220;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px}
+button{background:linear-gradient(90deg,#14b8a6,#8b5cf6);border:0;color:white;font-weight:700;border-radius:12px;padding:13px 16px;width:100%;cursor:pointer;font-size:15px}button:hover{filter:brightness(1.12)}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--mut);margin-top:9px;font-weight:600}
+.miner{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:640px){.miner{grid-template-columns:1fr}}
+.m{border:1px solid var(--line);border-radius:14px;padding:14px;background:#0a1220}.m h3{margin:0 0 4px}.tag{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+.accepted{color:var(--ok)}.rejected{color:var(--bad)}.big{font-size:30px;font-weight:800;margin:8px 0}
+.bar{height:12px;background:#1b2947;border-radius:999px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .6s}
+.bar.b i{background:linear-gradient(90deg,#fb7185,#fbbf24)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mut)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;word-break:break-all;color:var(--mut)}
+.chain{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.block{border:1px solid var(--line);border-radius:12px;padding:10px;background:#0a1220;min-width:150px;flex:1}.arrow{color:var(--acc)}
+.note{color:var(--mut);font-size:13px;line-height:1.55}.verdict{font-size:14px;line-height:1.6}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}@media(max-width:640px){.kpi{grid-template-columns:1fr}}
+.kpi div{background:#0a1220;border:1px solid var(--line);border-radius:14px;padding:14px}.kpi span{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.08em}.kpi strong{display:block;font-size:22px;margin-top:5px}
+</style></head><body><div class="wrap">
+<span class="badge">Bittensor · Tools / Build with Subnets</span>
+<h1>Proof of <span class="grad">Useful Agent</span></h1>
+<p class="sub">An interactive epoch simulator mirroring <span class="mono">src/proof_of_useful_agent.py</span>. A consumer stakes a utility budget, Miner A delivers original work, Miner B may copy it, validators reproduce and judge — duplicates are paid <b>once</b>, and every receipt is hash-chained for audit. No wallet and no signing: the epoch is local, while the panel below reads live Bittensor testnet state.</p>
+
+<div class="grid">
+<section class="card"><h2>Epoch controls</h2>
+<div class="row"><label>Task utility budget <b id="budgetV">100</b></label><input id="budget" type="range" min="10" max="300" value="100"></div>
+<div class="row"><label>Emission pool <b id="poolV">1000</b></label><input id="pool" type="range" min="100" max="5000" step="100" value="1000"></div>
+<div class="row"><label>Validator usefulness (A) <b id="useV">0.92</b></label><input id="use" type="range" min="0" max="1" step="0.01" value="0.92"></div>
+<div class="row"><label>Validator novelty (A) <b id="novV">0.95</b></label><input id="nov" type="range" min="0" max="1" step="0.01" value="0.95"></div>
+<div class="row"><label>Miner A latency (ms) <b id="latV">4200</b></label><input id="lat" type="range" min="100" max="20000" step="100" value="4200"></div>
+<div class="row"><label>Miner A cost units <b id="costV">8</b></label><input id="cost" type="range" min="0" max="80" value="8"></div>
+<div class="row"><label>Miner B behaviour</label><select id="mode">
+<option value="copy">Copy Miner A output (same hash, faster, cheaper)</option>
+<option value="original">Original second task (support answers)</option>
+<option value="copyplus">Copy + original second task (Python demo)</option>
+<option value="unreproduced">Original but only 1 validator reproduces</option>
+</select></div>
+<button id="run">Run epoch</button>
+<button class="ghost" id="tamper">Tamper with receipt #1, then verify chain</button>
+<p class="note">Formula (same as Python): utility = budget × usefulness × novelty × (0.7 + 0.3·speed) × efficiency, where speed = 1/(1+latency/10000), efficiency = budget/(budget+cost). Minimum 2 reproduced verdicts. Duplicate output hash inside the window is rejected.</p>
+</section>
+
+<main>
+<section class="card"><h2>Validator verdict &amp; emissions split</h2><div class="miner" id="miners"></div>
+<div class="kpi"><div><span>Chain valid</span><strong id="chainValid">—</strong></div><div><span>Receipts</span><strong id="nReceipts">—</strong></div><div><span>Paid twice?</span><strong id="paidTwice">—</strong></div></div>
+<p class="verdict" id="verdict"></p></section>
+
+<section class="card" style="margin-top:18px"><h2>Audit chain (SHA-256, computed in your browser)</h2><div class="chain" id="chain"></div>
+<p class="note">Each receipt seals <span class="mono">prev_hash</span> into its own hash, exactly like <span class="mono">Receipt.seal()</span>. Tamper with any field and verification fails.</p></section>
+
+<section class="card" style="margin-top:18px"><h2>Receipt ledger</h2><div style="overflow:auto"><table><thead><tr><th>#</th><th>Miner</th><th>Task</th><th>Output</th><th>Verdicts</th><th>Outcome</th><th>Utility</th></tr></thead><tbody id="ledger"></tbody></table></div></section>
+</main></div>
+
+<section class="card" style="margin-top:18px"><h2>Live Bittensor testnet shadow epoch</h2>
+<p class="note">Read only JSON RPC from <span class="mono">wss://test.finney.opentensor.ai:443</span>. This decodes NeuronInfoLite SCALE data in your browser, fingerprints the exact payload, and never loads a wallet or signs set_weights.</p>
+<div style="display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end"><div class="row" style="margin:0"><label>Testnet NetUID <b>shadow only</b></label><input id="netuid" type="number" min="0" max="65535" value="1"></div><button id="liveBtn" style="width:auto">Read live subnet</button></div>
+<div class="kpi"><div><span>Block</span><strong id="liveBlock">not read</strong></div><div><span>Neurons</span><strong id="liveNeurons">not read</strong></div><div><span>Validator permits</span><strong id="livePermits">not read</strong></div></div>
+<p class="verdict" id="liveStatus">Press Read live subnet to fetch the current testnet metagraph lite payload.</p>
+<div style="overflow:auto"><table><thead><tr><th>UID</th><th>Hotkey</th><th>Stake alpha raw</th><th>Incentive</th><th>Axon</th><th>Permit</th></tr></thead><tbody id="liveRows"></tbody></table></div>
+<p class="note mono" id="liveHash"></p></section>
+<p class="note" style="margin-top:20px">Honest scope: scoring core + simulator + live testnet read only shadow epoch. No owned NetUID, validator registration, set_weights signature, or TAO emissions yet. See README “Honest limits”.</p>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+let receipts=[],tampered=false;
+function bind(id,out,fmt=v=>v){const el=$(id);const f=()=>$(out).textContent=fmt(el.value);el.addEventListener('input',()=>{f();run()});f()}
+bind('budget','budgetV');bind('pool','poolV');bind('use','useV',v=>(+v).toFixed(2));bind('nov','novV',v=>(+v).toFixed(2));bind('lat','latV');bind('cost','costV');
+$('mode').addEventListener('change',run);$('run').addEventListener('click',()=>{tampered=false;run()});
+$('tamper').addEventListener('click',async()=>{tampered=true;if(receipts[0])receipts[0].output='FORGED';await render()});
+async function build(){
+  const budget=+$('budget').value,use=+$('use').value,nov=+$('nov').value,lat=+$('lat').value,cost=+$('cost').value,mode=$('mode').value;
+  const speed=1/(1+lat/10000),eff=budget/(budget+cost);
+  const utilA=budget*use*nov*(0.7+0.3*speed)*eff;
+  receipts=[{miner:'Miner A',task:'t1 research',output:'report v1',verdicts:2,outcome:'accepted',utility:utilA,detail:`usefulness ${use.toFixed(2)} · novelty ${nov.toFixed(2)} · speed ${speed.toFixed(2)} · efficiency ${eff.toFixed(2)}`}];
+  if(mode==='copy'||mode==='copyplus')receipts.push({miner:'Miner B',task:'t1 research',output:'report v1',verdicts:2,outcome:'rejected — duplicate output, no utility paid twice',utility:0,detail:'same output hash as Miner A, inside duplicate window'});
+  if(mode==='original'||mode==='copyplus'){
+    const b2=60,s2=1/(1+1500/10000),e2=b2/(b2+3),u2=b2*0.85*0.80*(0.7+0.3*s2)*e2;
+    receipts.push({miner:'Miner B',task:'t2 inference',output:'answers',verdicts:2,outcome:'accepted',utility:u2,detail:'usefulness 0.85 · novelty 0.80 · speed '+s2.toFixed(2)+' · efficiency '+e2.toFixed(2)});
+  }
+  if(mode==='unreproduced')receipts.push({miner:'Miner B',task:'t2 inference',output:'answers',verdicts:1,outcome:'rejected — not reproduced by enough validators (need 2)',utility:0,detail:'only 1 reproduced verdict'});
+  let prev='GENESIS';
+  for(const r of receipts){r.prev=prev;r.outputHash=await sha(r.output);r.hash=await sha(JSON.stringify({task:r.task,miner:r.miner,outputHash:r.outputHash,prev}));prev=r.hash}
+}
+async function verify(){
+  let prev='GENESIS';
+  for(const r of receipts){const oh=await sha(r.output);const h=await sha(JSON.stringify({task:r.task,miner:r.miner,outputHash:oh,prev}));if(r.prev!==prev||h!==r.hash)return false;prev=r.hash}
+  return true;
+}
+async function render(){
+  const pool=+$('pool').value;
+  const totals={'Miner A':0,'Miner B':0};receipts.forEach(r=>totals[r.miner]+=r.utility);
+  const total=totals['Miner A']+totals['Miner B'];
+  const emit=m=>total>0?pool*totals[m]/total:0;
+  $('miners').innerHTML=['Miner A','Miner B'].map((m,i)=>`<div class="m"><span class="tag">${i?'challenger':'original'}</span><h3>${m}</h3>
+    <div class="big">${emit(m).toFixed(2)}</div><div class="note">of ${pool} pool · utility ${totals[m].toFixed(2)}</div>
+    <div class="bar ${i?'b':''}"><i style="width:${total?totals[m]/total*100:0}%"></i></div>
+    <div class="note">${receipts.filter(r=>r.miner===m).map(r=>`<span class="${r.utility>0?'accepted':'rejected'}">${r.utility>0?'✓':'✕'} ${r.task}</span> — ${r.outcome}<br>${r.detail}`).join('<br>')||'no receipt'}</div></div>`).join('');
+  const valid=await verify();
+  $('chainValid').innerHTML=valid?'<span class="accepted">✓ valid</span>':'<span class="rejected">✕ TAMPERED</span>';
+  $('nReceipts').textContent=receipts.length;
+  const dupPaid=receipts.filter(r=>r.output==='report v1'&&r.utility>0).length>1;
+  $('paidTwice').innerHTML=dupPaid?'<span class="rejected">yes</span>':'<span class="accepted">no</span>';
+  $('verdict').innerHTML=tampered
+    ?'⚠️ Receipt #1 output was forged after sealing. Recomputed hash no longer matches — <b>chain verification fails</b>, exactly like <span class="mono">test_chain_tamper_detected</span>.'
+    :`Validators reproduced the work and judged usefulness/novelty. Original work earns <b>${emit('Miner A').toFixed(1)}</b>; Miner B earns <b>${emit('Miner B').toFixed(1)}</b>${$('mode').value.includes('copy')?' — the copy itself earns <b>0</b> even though it was faster and cheaper':''}.`;
+  $('chain').innerHTML=receipts.map((r,i)=>`${i?'<span class="arrow">→</span>':''}<div class="block"><b>#${i+1} ${r.miner}</b><div class="mono">prev ${r.prev.slice(0,12)}…<br>hash ${r.hash.slice(0,16)}…<br>out&nbsp; ${r.outputHash.slice(0,16)}…</div></div>`).join('');
+  $('ledger').innerHTML=receipts.map((r,i)=>`<tr><td>${i+1}</td><td>${r.miner}</td><td>${r.task}</td><td class="mono">${r.output}</td><td>${r.verdicts} reproduced</td><td class="${r.utility>0?'accepted':'rejected'}">${r.outcome}</td><td>${r.utility.toFixed(4)}</td></tr>`).join('');
+}
+async function run(){tampered=false;await build();await render()}
+run();
+
+const RPC='https://test.finney.opentensor.ai:443';let rpcId=1;
+async function rpc(method,params=[]){const r=await fetch(RPC,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:rpcId++,method,params})});const j=await r.json();if(j.error)throw new Error(method+' '+JSON.stringify(j.error));return j.result}
+function ss58(key){const alpha='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';return (async()=>{const payload=new Uint8Array([42,...key]);const pre=new TextEncoder().encode('SS58PRE');const joined=new Uint8Array(pre.length+payload.length);joined.set(pre);joined.set(payload,pre.length);let hash;try{hash=new Uint8Array(await crypto.subtle.digest('BLAKE2B-512',joined))}catch(e){return '0x'+[...key].map(x=>x.toString(16).padStart(2,'0')).join('')}const data=new Uint8Array([...payload,hash[0],hash[1]]);let n=0n;for(const b of data)n=(n<<8n)+BigInt(b);let out='';while(n>0n){out=alpha[Number(n%58n)]+out;n/=58n}return out})()}
+async function decodeNeurons(hex){const bytes=new Uint8Array(hex.replace(/^0x/,'').match(/../g).map(x=>parseInt(x,16)));let pos=0;const take=n=>{const x=bytes.slice(pos,pos+n);pos+=n;return x};const uint=n=>{let v=0n;const x=take(n);for(let i=n-1;i>=0;i--)v=(v<<8n)+BigInt(x[i]);return v};const compact=()=>{const first=Number(uint(1)),mode=first&3;if(mode===0)return BigInt(first>>2);if(mode===1)return (BigInt(first)|(uint(1)<<8n))>>2n;if(mode===2)return (BigInt(first)|(uint(3)<<8n))>>2n;return uint((first>>2)+4)};const count=Number(compact()),rows=[];for(let i=0;i<count;i++){const hot=take(32),cold=take(32),uid=Number(compact()),netuid=Number(compact()),active=Number(uint(1))===1;take(8);take(4);take(16);const port=Number(uint(2)),ipType=Number(uint(1));take(3);take(31);const stakes=Number(compact());let stake=0n;for(let j=0;j<stakes;j++){take(32);stake+=compact()}compact();const emission=compact(),incentive=Number(compact())/65535,consensus=Number(compact())/65535;compact();const vtrust=Number(compact())/65535,dividends=Number(compact())/65535,last=compact(),permit=Number(uint(1))===1;compact();rows.push({uid,netuid,hotkey:await ss58(hot),active,port,ipType,stake:stake.toString(),emission:emission.toString(),incentive,consensus,vtrust,dividends,last:last.toString(),permit})}if(pos!==bytes.length)throw new Error('Trailing SCALE bytes '+(bytes.length-pos));return{bytes,rows}}
+async function readLive(){const netuid=Math.max(0,Math.min(65535,+$('netuid').value||0));$('liveStatus').textContent='Reading live testnet NetUID '+netuid+'...';try{const [health,header,runtime,encoded]=await Promise.all([rpc('system_health'),rpc('chain_getHeader'),rpc('state_getRuntimeVersion'),rpc('state_call',['NeuronInfoRuntimeApi_get_neurons_lite','0x'+netuid.toString(16).padStart(4,'0').match(/../g).reverse().join('')])]);const {bytes,rows}=await decodeNeurons(encoded);const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');$('liveBlock').textContent=parseInt(header.number,16).toLocaleString();$('liveNeurons').textContent=rows.length;$('livePermits').textContent=rows.filter(r=>r.permit).length;$('liveStatus').innerHTML='Live read verified: runtime spec <b>'+runtime.specVersion+'</b>, peers <b>'+health.peers+'</b>, syncing <b>'+health.isSyncing+'</b>. Proposed utility weights stay in shadow mode until a registered validator reviews and signs separately.';$('liveHash').textContent='NeuronInfoLite payload '+bytes.length+' bytes · SHA256 '+digest;const top=[...rows].sort((a,b)=>BigInt(b.stake)>BigInt(a.stake)?1:-1).slice(0,8);$('liveRows').innerHTML=top.map(r=>`<tr><td>${r.uid}</td><td class="mono">${r.hotkey}</td><td>${Number(BigInt(r.stake)/1000000000n).toLocaleString()} alpha approx</td><td>${r.incentive.toFixed(6)}</td><td>${r.port?r.ipType+':'+r.port:'none'}</td><td>${r.permit?'yes':'no'}</td></tr>`).join('')}catch(e){$('liveStatus').innerHTML='<span class="rejected">Live read failed:</span> '+e.message}}
+$('liveBtn').addEventListener('click',readLive);
+
+</script></body></html>

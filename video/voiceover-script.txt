@@ -1,0 +1,11 @@
+Subnet scoring can reward volume that only looks busy. Proof of Useful Agent pays only for work a named consumer needed, validators reproduced, and nobody else already delivered.
+
+A consumer opens two tasks and stakes a utility budget for each one. Every miner receipt carries the output hash, evidence, latency, cost, and the previous receipt hash.
+
+Miner A delivers the original report. Miner B copies the same output hash and arrives faster and cheaper. Duplicate detection rejects that copy, so the same work is never paid twice.
+
+Two validators reproduce the work and judge usefulness and novelty, weighted by stake. Miner A receives 663.88 of the pool. Miner B receives 336.12 only for separate original work.
+
+Each receipt seals the previous hash into its own hash. Change one output after sealing and verification fails. Anyone can audit the chain and see exactly why emissions moved.
+
+The demo now reads live Bittensor testnet data, decodes the metagraph payload, fingerprints it, and builds dry run weights. A registered validator must still review and sign separately. Useful work, proven once, paid once.

@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Run demo and check output
+        run: |
+          python src/proof_of_useful_agent.py > /tmp/demo.json
+          python - <<'PY'
+          import json
+          out = json.load(open("/tmp/demo.json"))
+          assert out["chain_valid"] is True
+          assert out["emissions_of_1000"]["minerA"] > out["emissions_of_1000"]["minerB"] > 0
+          assert abs(sum(out["emissions_of_1000"].values()) - 1000) < 0.01
+          print("demo OK", out["emissions_of_1000"])
+          PY
+      - name: Adapter dry run needs no wallet or network
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "src")
+          from bittensor_adapter import dry_run_weight_plan
+          plan = dry_run_weight_plan({0: 73.745175, 1: 37.336646}, 256)
+          assert plan["mode"] == "dry_run_no_signing"
+          assert plan["weights_u16"][0] == 65535
+          print("adapter OK", plan)
+          PY
+      - name: Frontend has no external assets
+        run: |
+          ! grep -E 'src="http|href="http|url\(http' frontend/index.html
+          test -s frontend/index.html && test -s docs/demo.svg
