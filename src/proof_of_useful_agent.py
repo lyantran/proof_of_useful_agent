@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import time
 from dataclasses import dataclass, field, asdict
 
@@ -19,6 +20,38 @@ def canonical(obj) -> str:
 
 def sha(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def fingerprint_text(text: str) -> str:
+    """64 bit SimHash of normalized word shingles, as 16 hex chars.
+
+    Paraphrases that keep most content words land within a few bits of the
+    original, while unrelated work lands far away. Miners may attach this
+    fingerprint to a receipt so near copies earn nothing even when the exact
+    output hash differs. Empty text returns an empty fingerprint.
+    """
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    if not words:
+        return ""
+    shingles = [" ".join(words[i:i + 2]) for i in range(max(1, len(words) - 1))]
+    votes = [0] * 64
+    for shingle in shingles:
+        digest = int(hashlib.sha256(shingle.encode()).hexdigest()[:16], 16)
+        for bit in range(64):
+            votes[bit] += 1 if (digest >> bit) & 1 else -1
+    value = 0
+    for bit, vote in enumerate(votes):
+        if vote > 0:
+            value |= 1 << bit
+    return f"{value:016x}"
+
+
+def fingerprint_distance(left: str, right: str) -> int:
+    """Hamming distance between two fingerprints. Invalid input is far."""
+    try:
+        return bin(int(left, 16) ^ int(right, 16)).count("1")
+    except (TypeError, ValueError):
+        return 64
 
 
 @dataclass
@@ -40,6 +73,7 @@ class Receipt:
     latency_ms: int
     cost_units: float
     submitted_at: int
+    fingerprint: str = ""
     prev_hash: str = ""
     receipt_hash: str = ""
 
@@ -72,13 +106,16 @@ class Score:
 class UsefulAgentSubnet:
     """Scoring core a subnet validator can embed or run as a sidecar."""
 
-    def __init__(self, min_reproductions: int = 2, duplicate_window: int = 86400):
+    def __init__(self, min_reproductions: int = 2, duplicate_window: int = 86400,
+                 near_duplicate_max_distance: int = 6):
         self.tasks: dict[str, Task] = {}
         self.receipts: list[Receipt] = []
         self.verdicts: dict[str, list[Verdict]] = {}
         self.min_reproductions = min_reproductions
         self.duplicate_window = duplicate_window
+        self.near_duplicate_max_distance = near_duplicate_max_distance
         self._seen_outputs: dict[str, int] = {}
+        self._seen_fingerprints: list[tuple[str, int]] = []
 
     def open_task(self, task: Task) -> Task:
         if task.reward_units <= 0:
@@ -115,6 +152,7 @@ class UsefulAgentSubnet:
 
     def score_epoch(self) -> dict[str, Score]:
         self._seen_outputs = {}
+        self._seen_fingerprints = []
         scores: dict[str, Score] = {}
         for r in self.receipts:
             s = scores.setdefault(r.miner, Score(r.miner, 0.0, 0, 0))
@@ -130,7 +168,22 @@ class UsefulAgentSubnet:
                 s.receipts_rejected += 1
                 s.reasons.append(f"{r.task_id}: duplicate output, no utility paid twice")
                 continue
+            if r.fingerprint:
+                near = any(
+                    r.submitted_at - seen_at <= self.duplicate_window
+                    and fingerprint_distance(r.fingerprint, seen_fp)
+                    <= self.near_duplicate_max_distance
+                    for seen_fp, seen_at in self._seen_fingerprints
+                )
+                if near:
+                    s.receipts_rejected += 1
+                    s.reasons.append(
+                        f"{r.task_id}: near duplicate fingerprint, no utility paid twice"
+                    )
+                    continue
             self._seen_outputs[r.output_hash] = r.submitted_at
+            if r.fingerprint:
+                self._seen_fingerprints.append((r.fingerprint, r.submitted_at))
             total_stake = sum(v.stake for v in reproduced) or 1.0
             usefulness = sum(v.usefulness * v.stake for v in reproduced) / total_stake
             novelty = sum(v.novelty * v.stake for v in reproduced) / total_stake

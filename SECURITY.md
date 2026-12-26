@@ -11,7 +11,7 @@ review before use with real stake.
 ## Threat model
 | Threat | Mitigation in this code | Residual risk |
 |---|---|---|
-| Copycat miner resubmits another miner's output | Duplicate output hash inside `duplicate_window` is rejected; paid once | Paraphrased or re-encoded copies have a different hash; novelty verdicts must catch near-duplicates |
+| Copycat miner resubmits another miner's output | Duplicate output hash inside `duplicate_window` is rejected; paid once | Copies that attach a fingerprint are caught by SimHash distance; copies that hide the fingerprint still need novelty verdicts |
 | Miner claims work nobody wanted | Tasks carry a named consumer and a staked utility budget; no task, no score | A consumer colluding with a miner can invent demand; budget staking only helps if the stake is real and slashable, which is not wired up yet |
 | Validator rubber-stamps without checking | Minimum reproduced verdicts (`min_reproductions`, default 2); stake-weighted usefulness/novelty | Colluding validators above the threshold can still inflate scores; this relies on the standard Bittensor stake assumption and Yuma-style consensus downstream |
 | Receipt history rewritten after the fact | Every receipt hash-chains `prev_hash`; `verify_chain()` detects tampering | The chain proves internal consistency, not anchoring; publish the head hash on-chain or to a public log to prevent a full rewrite |

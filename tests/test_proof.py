@@ -113,5 +113,39 @@ class EdgeCaseTests(unittest.TestCase):
         first = net.score_epoch()["mA"].utility
         self.assertEqual(first, net.score_epoch()["mA"].utility)
 
+
+class NearDuplicateTests(unittest.TestCase):
+    TEXT = ("The subnet validator reproduced the research report and confirmed "
+            "the summary matches the source documents for the docs team")
+
+    def test_fingerprint_near_copy_is_close_and_unrelated_is_far(self):
+        from proof_of_useful_agent import fingerprint_text, fingerprint_distance
+        near = self.TEXT.replace("team", "group")
+        far = "Cooking rice needs water heat patience and a tight lid at home"
+        self.assertLessEqual(
+            fingerprint_distance(fingerprint_text(self.TEXT), fingerprint_text(near)), 6)
+        self.assertGreater(
+            fingerprint_distance(fingerprint_text(self.TEXT), fingerprint_text(far)), 6)
+        self.assertEqual(fingerprint_text("!!!"), "")
+
+    def test_near_duplicate_fingerprint_paid_once(self):
+        from proof_of_useful_agent import fingerprint_text
+        net, (r1, r2, r3) = net_with([
+            Receipt("t1", "mA", sha("original"), "u", 100, 1, NOW,
+                    fingerprint=fingerprint_text(self.TEXT)),
+            Receipt("t1", "mB", sha("paraphrase"), "u", 50, 1, NOW + 5,
+                    fingerprint=fingerprint_text(self.TEXT.replace("team", "group"))),
+            Receipt("t1", "mC", sha("other"), "u", 50, 1, NOW + 6,
+                    fingerprint=fingerprint_text("Cooking rice needs water and patience")),
+        ])
+        for r in (r1, r2, r3):
+            for v in ("v1", "v2"):
+                net.judge(Verdict(v, r.receipt_hash, True, 1.0, 1.0, 10))
+        scores = net.score_epoch()
+        self.assertGreater(scores["mA"].utility, 0)
+        self.assertEqual(scores["mB"].utility, 0)
+        self.assertGreater(scores["mC"].utility, 0)
+        self.assertTrue(any("near duplicate" in reason for reason in scores["mB"].reasons))
+
 if __name__ == "__main__":
     unittest.main()

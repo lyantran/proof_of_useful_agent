@@ -280,9 +280,87 @@ def shadow_epoch_report(snapshot: dict, utility_by_uid: dict[int, float]) -> dic
     }
 
 
+def unsigned_set_weights_payload(netuid: int, plan: dict, version_key: int = 0) -> dict:
+    """Build the exact set_weights call a validator would review and sign.
+
+    This is an unsigned review payload only. It loads no wallet, builds no
+    extrinsic and signs nothing. A registered validator hotkey must check the
+    netuid, uids and weights, then sign through its own tooling. The payload
+    hash lets a team confirm the signed call matches what was reviewed.
+    """
+    if not isinstance(netuid, int) or netuid < 0:
+        raise ValueError("netuid must be a non negative integer")
+    uids = list(plan.get("uids") or [])
+    weights = list(plan.get("weights_u16") or [])
+    if not uids or len(uids) != len(weights):
+        raise ValueError("weight plan must contain matching uids and weights")
+    if any(not isinstance(uid, int) or uid < 0 for uid in uids):
+        raise ValueError("uids must be non negative integers")
+    if any(not isinstance(w, int) or not 0 < w <= 65535 for w in weights):
+        raise ValueError("weights must be u16 values above zero")
+    if len(set(uids)) != len(uids):
+        raise ValueError("uids must be unique")
+    call = {
+        "module": "SubtensorModule",
+        "function": "set_weights",
+        "args": {
+            "netuid": netuid,
+            "uids": uids,
+            "weights": weights,
+            "version_key": int(version_key),
+        },
+    }
+    canonical = json.dumps(call, sort_keys=True, separators=(",", ":"))
+    return {
+        "mode": "unsigned_review_payload_no_signing",
+        "signed": False,
+        "call": call,
+        "payload_sha256": hashlib.sha256(canonical.encode()).hexdigest(),
+        "next_step": "A registered validator hotkey reviews this payload and signs separately.",
+    }
+
+
+def multi_netuid_shadow_report(snapshots: list[dict],
+                               utility_by_netuid: dict[int, dict[int, float]]) -> dict:
+    """Shadow epoch across several subnets at once, still without signing.
+
+    Each snapshot keeps its own block, payload fingerprint, weight plan and
+    unsigned set_weights review payload, so one consumer task can be scored
+    against every subnet that served it and no subnet inherits another
+    subnet weights by accident.
+    """
+    if not snapshots:
+        raise ValueError("at least one snapshot is required")
+    seen = set()
+    reports = []
+    for snapshot in snapshots:
+        netuid = int(snapshot["netuid"])
+        if netuid in seen:
+            raise ValueError(f"duplicate snapshot for netuid {netuid}")
+        seen.add(netuid)
+        utility = {int(uid): float(value)
+                   for uid, value in (utility_by_netuid.get(netuid) or {}).items()}
+        report = shadow_epoch_report(snapshot, utility)
+        plan = report["weight_plan"]
+        report["unsigned_set_weights"] = (
+            unsigned_set_weights_payload(netuid, plan) if plan["uids"] else None
+        )
+        reports.append(report)
+    return {
+        "mode": "multi_netuid_shadow_epoch_no_signing",
+        "netuids": [report["netuid"] for report in reports],
+        "reports": reports,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Read a live Bittensor testnet subnet snapshot")
     parser.add_argument("--netuid", type=int, default=1)
+    parser.add_argument("--netuids", help="comma separated netuids for a multi subnet shadow epoch")
+    parser.add_argument(
+        "--shadow-utility-by-netuid",
+        help="JSON object mapping netuid to a UID utility object, dry run only",
+    )
     parser.add_argument("--endpoint", default=TESTNET_HTTP)
     parser.add_argument("--summary", action="store_true", help="omit the full neuron list")
     parser.add_argument(
@@ -290,7 +368,17 @@ def main() -> None:
         help="JSON object mapping UID to utility, for a dry run shadow epoch",
     )
     args = parser.parse_args()
-    snapshot = TestnetRPC(args.endpoint).snapshot(args.netuid)
+    rpc = TestnetRPC(args.endpoint)
+    if args.netuids:
+        netuids = [int(part) for part in args.netuids.split(",") if part.strip()]
+        utility = {
+            int(netuid): {int(uid): float(value) for uid, value in values.items()}
+            for netuid, values in json.loads(args.shadow_utility_by_netuid or "{}").items()
+        }
+        snapshots = [rpc.snapshot(netuid) for netuid in netuids]
+        print(json.dumps(multi_netuid_shadow_report(snapshots, utility), indent=2))
+        return
+    snapshot = rpc.snapshot(args.netuid)
     if args.shadow_utility:
         utility = {int(uid): float(value) for uid, value in json.loads(args.shadow_utility).items()}
         print(json.dumps(shadow_epoch_report(snapshot, utility), indent=2))

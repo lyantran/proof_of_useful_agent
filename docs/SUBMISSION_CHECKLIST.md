@@ -1,11 +1,13 @@
-# Submission checklist — 2026 Bittensor Global Hackathon
+# Submission checklist: 2026 Bittensor Global Hackathon
 
-Tracks targeted: **Tools and Infrastructure** (primary) and
-**Build with Subnets** (secondary framing). Verify every date and requirement
-on the official page before submitting; public listings disagreed on whether
-the final deadline is 12 Jan or 19 Jan 2027 (UTC+8), with rewards announced
-around 19 Jan 2027. Plan to submit by the earlier date.
+Selected track: **Track 2, Tools and Infrastructure**. The deadline was
+verified on the official HackQuest page on 25 December 2026: final
+submission and roster lock on 19 January 2027 at 11:59 PM UTC+8. Older
+listings showing 12 January 2027 predate the extension. Submit early anyway
+so a platform problem cannot cost the entry.
 Official page: https://www.hackquest.io/hackathons/2026-Bittensor-Global-Hackathon
+Repository: https://github.com/lyantran/proof_of_useful_agent
+Live demo: https://lyantran.github.io/proof_of_useful_agent/
 
 ## Done in this repo
 - [x] Working prototype: `src/proof_of_useful_agent.py` (stdlib only, Python 3.10+)
@@ -21,21 +23,22 @@ Official page: https://www.hackquest.io/hackathons/2026-Bittensor-Global-Hackath
 - [x] MIT `LICENSE`
 
 ## Still needs the team (not done by this repo alone)
-- [ ] Register the team/project on HackQuest and pick ONE primary track
-- [ ] Push to a public GitHub repo; confirm CI is green on GitHub, add repo link here
+- [x] Register the team/project on HackQuest, Track 2 selected, Checkpoint 2 submitted 24 December 2026
+- [ ] Push the latest upgrade to the public GitHub repo and confirm CI is green on GitHub
 - [x] Record demo video: `video/proof-of-useful-agent-demo.mp4`, static frames with gentle fades
-- [ ] Host with GitHub Pages after public push and put the live demo link in the submission form
-- [ ] Write the submission description: problem, why now, how it plugs into a
-      subnet validator (weights), what is real vs simulated
-- [ ] State honest limits in the submission (live testnet shadow read, no owned NetUID or signed set_weights yet)
-- [ ] Checkpoint submissions if still open (proposal / working prototype)
-- [ ] Final submission before the earlier of the listed deadlines; screenshot confirmation
+- [x] Host with GitHub Pages; live demo link above, keep it in the final form
+- [x] Submission description drafted in `docs/FINAL_SUBMISSION.md`
+- [x] Honest limits stated in `docs/FINAL_SUBMISSION.md`
+- [x] Checkpoint 2 submitted 24 December 2026
+- [ ] Final submission before 19 January 2027 11:59 PM UTC+8; screenshot confirmation
 - [ ] KYC / payout details only if the team wins and organizers request them
 
 ## Judging alignment (Tools track, per public listing)
 Problem relevance, practical utility, technical execution, originality,
 developer experience, interoperability. Our answers: scoring waste is a real
 subnet pain; utility is demonstrable in 90 seconds; execution is tested +
-CI; originality is consumer-staked receipts + duplicate-paid-once; DX is
+CI; originality is consumer staked receipts, exact and near duplicate
+paid once, multi subnet shadow epochs and an unsigned set_weights review
+payload; DX is
 zero-dependency + one-file demo; interoperability is a sidecar that outputs
 weights-ready scores without changing the miner protocol.

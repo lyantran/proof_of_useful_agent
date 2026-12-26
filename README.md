@@ -2,6 +2,17 @@
 
 **Useful work, proven once, paid once.**
 
+**Live demo:** https://lyantran.github.io/proof_of_useful_agent/
+
+**Repository:** https://github.com/lyantran/proof_of_useful_agent
+
+**Demo video:** [video/proof-of-useful-agent-demo.mp4](video/proof-of-useful-agent-demo.mp4)
+
+**Selected track:** Track 2, Tools and Infrastructure, at the 2026
+Bittensor Global Hackathon. The official HackQuest page lists the final
+submission deadline as 19 January 2027 at 11:59 PM UTC+8:
+https://www.hackquest.io/hackathons/2026-Bittensor-Global-Hackathon
+
 Verifiable utility scoring for Bittensor subnets. Miners earn emissions only
 for work a named consumer needed, validators reproduced, and nobody else
 already delivered. Copies earn nothing, even when they are faster and cheaper.
@@ -22,7 +33,9 @@ hand-rolled, and rarely auditable after the fact.
 3. **Validators** reproduce the work and judge usefulness and novelty (0..1),
    weighted by stake. Fewer than 2 reproduced verdicts pays nothing.
 4. **Duplicate output** inside the duplicate window is rejected, so the same
-   work is never paid twice.
+   work is never paid twice. A receipt may also carry a SimHash fingerprint
+   of its output text, so a near copy with a different exact hash is rejected
+   too when its fingerprint lands within the configured distance.
 5. `score_epoch()` returns utility with a human-readable reason per receipt;
    `emissions(pool)` splits the epoch pool proportionally, ready to convert
    into subnet weights. `verify_chain()` lets anyone audit history offline.
@@ -43,6 +56,7 @@ python3 src/proof_of_useful_agent.py          # demo epoch as JSON
 python3 -m unittest discover -s tests -v      # test suite
 python3 src/bittensor_adapter.py --netuid 1 --summary
 python3 src/bittensor_adapter.py --netuid 1 --shadow-utility '{"0":73.745175,"1":37.336646}'
+python3 src/bittensor_adapter.py --netuids 1,9 --shadow-utility-by-netuid '{"1":{"0":73.7},"9":{"1":12.5}}'
 open frontend/index.html                       # simulator plus live testnet panel
 ```
 
@@ -62,7 +76,11 @@ the exact payload. No wallet is loaded and nothing is signed.
 endpoint, decodes the live NeuronInfoLite metagraph payload, reports block,
 runtime, neuron and validator permit counts, and fingerprints the payload.
 It then compares proposed utility shares with live incentive shares and emits
-normalized u16 weights in dry run mode. Evidence from the current build is in
+normalized u16 weights in dry run mode, across one subnet or several
+subnets at once. Each plan also produces an unsigned `set_weights` review
+payload with a SHA-256 payload hash, so a validator can confirm the exact
+call before signing it through its own tooling. Nothing here loads a wallet
+or signs. Evidence from the current build is in
 [docs/live-testnet-snapshot.json](docs/live-testnet-snapshot.json) and
 [docs/shadow-epoch-example.json](docs/shadow-epoch-example.json). Full method
 and safety boundary: [docs/LIVE_TESTNET.md](docs/LIVE_TESTNET.md).
@@ -75,19 +93,22 @@ rather than replacing it. See [docs/COMPETITORS.md](docs/COMPETITORS.md) for
 an honest comparison with current subnet scoring and Bittensor's Proof of
 Useful Work framing, and [SECURITY.md](SECURITY.md) for the threat model.
 
-## Tracks fit
-2026 Bittensor Global Hackathon: **Tools and Infrastructure** (primary: a
-testing/scoring tool for subnet validators) and **Build with Subnets**
-(secondary: agent work scored across subnet consumers). Submission status
-and remaining team steps: [docs/SUBMISSION_CHECKLIST.md](docs/SUBMISSION_CHECKLIST.md).
+## Track fit
+2026 Bittensor Global Hackathon, **Track 2: Tools and Infrastructure**: a
+testing and scoring tool for subnet validators. Checkpoint 2 was submitted
+on 24 December 2026. The final submission is due 19 January 2027 at
+11:59 PM UTC+8 on the official HackQuest page. Remaining steps:
+[docs/SUBMISSION_CHECKLIST.md](docs/SUBMISSION_CHECKLIST.md).
 Pitch: [docs/PITCH.md](docs/PITCH.md) · 90-second demo: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)
 
 ## Honest limits
 Live testnet reading and shadow weights are real. There is not yet an owned
 NetUID, registered validator hotkey, signed `set_weights`, or real TAO
-emissions from this project. Verdict honesty still relies on validator stake, which is
-the standard Bittensor assumption. Duplicate detection is exact-hash based;
-paraphrased copies need novelty verdicts. Evidence availability is by URI;
+emissions from this project. The unsigned payload is a review artifact, not
+a signed extrinsic. Verdict honesty still relies on validator stake, which is
+the standard Bittensor assumption. Near duplicate detection needs miners to
+attach output fingerprints; a copy that hides its fingerprint still needs
+novelty verdicts to catch it. Evidence availability is by URI;
 pinning is the miner's job. No users or adoption are claimed.
 
 ## License

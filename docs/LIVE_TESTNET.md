@@ -10,12 +10,17 @@ then decodes `NeuronInfoRuntimeApi_get_neurons_lite` SCALE data locally.
 ```bash
 python3 src/bittensor_adapter.py --netuid 1 --summary
 python3 src/bittensor_adapter.py --netuid 1 --shadow-utility '{"0":73.745175,"1":37.336646}'
+python3 src/bittensor_adapter.py --netuids 1,9 --shadow-utility-by-netuid '{"1":{"0":73.7},"9":{"1":12.5}}'
 ```
 
 The first command returns the live block, runtime spec, neuron count,
 validator permit count, payload size and SHA256 fingerprint, plus top stake
 and incentive rows. The second command compares proposed utility shares with
-live incentive shares and emits normalized u16 weights in dry run mode.
+live incentive shares and emits normalized u16 weights in dry run mode. The
+third command runs one shadow epoch across several subnets at once. Every
+subnet keeps its own snapshot fingerprint, weight plan and unsigned
+`set_weights` review payload with a SHA-256 payload hash, so a validator can
+confirm the exact call before signing through its own tooling.
 
 ## Safety boundary
 

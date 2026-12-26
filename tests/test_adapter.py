@@ -67,5 +67,56 @@ class AdapterTests(unittest.TestCase):
             dry_run_weight_plan({1: -1}, 10)
 
 
+
+class UnsignedPayloadTests(unittest.TestCase):
+    def test_unsigned_set_weights_payload_is_review_only(self):
+        from bittensor_adapter import dry_run_weight_plan, unsigned_set_weights_payload
+        plan = dry_run_weight_plan({2: 75, 5: 25}, 10)
+        payload = unsigned_set_weights_payload(7, plan, version_key=3)
+        self.assertFalse(payload["signed"])
+        self.assertEqual(payload["call"]["function"], "set_weights")
+        self.assertEqual(payload["call"]["args"]["netuid"], 7)
+        self.assertEqual(payload["call"]["args"]["uids"], [2, 5])
+        self.assertEqual(len(payload["payload_sha256"]), 64)
+        again = unsigned_set_weights_payload(7, plan, version_key=3)
+        self.assertEqual(payload["payload_sha256"], again["payload_sha256"])
+
+    def test_unsigned_payload_rejects_bad_plans(self):
+        from bittensor_adapter import unsigned_set_weights_payload
+        with self.assertRaises(ValueError):
+            unsigned_set_weights_payload(-1, {"uids": [1], "weights_u16": [10]})
+        with self.assertRaises(ValueError):
+            unsigned_set_weights_payload(1, {"uids": [], "weights_u16": []})
+        with self.assertRaises(ValueError):
+            unsigned_set_weights_payload(1, {"uids": [1, 1], "weights_u16": [10, 10]})
+        with self.assertRaises(ValueError):
+            unsigned_set_weights_payload(1, {"uids": [1], "weights_u16": [70000]})
+
+    def test_multi_netuid_shadow_report_keeps_subnets_separate(self):
+        from bittensor_adapter import multi_netuid_shadow_report
+        def snapshot(netuid, count):
+            return {
+                "network": "Bittensor testnet", "netuid": netuid,
+                "block_number": 100 + netuid, "payload_sha256": "ab" * 32,
+                "neurons": [
+                    {"uid": uid, "hotkey": f"hot{netuid}_{uid}", "incentive": 1.0}
+                    for uid in range(count)
+                ],
+            }
+        report = multi_netuid_shadow_report(
+            [snapshot(1, 4), snapshot(9, 3)],
+            {1: {0: 30, 2: 10}, 9: {1: 5}},
+        )
+        self.assertEqual(report["netuids"], [1, 9])
+        first, second = report["reports"]
+        self.assertEqual(first["weight_plan"]["uids"], [0, 2])
+        self.assertEqual(second["weight_plan"]["uids"], [1])
+        self.assertEqual(
+            first["unsigned_set_weights"]["call"]["args"]["netuid"], 1)
+        self.assertEqual(
+            second["unsigned_set_weights"]["call"]["args"]["netuid"], 9)
+        with self.assertRaises(ValueError):
+            multi_netuid_shadow_report([snapshot(1, 2), snapshot(1, 2)], {})
+
 if __name__ == "__main__":
     unittest.main()
